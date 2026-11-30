@@ -35,17 +35,20 @@ import PlaygroundSupport
 ///     print(value)
 /// }
 /// ```
+@MainActor
 public func runAsync(_ operation: @escaping @Sendable () async throws -> Void) {
     PlaygroundPage.current.needsIndefiniteExecution = true
     
     Task {
+        defer {
+            print("--- Finished ---")
+            PlaygroundPage.current.finishExecution()
+        }
         do {
             try await operation()
+            try await Task.sleep(for: .seconds(2))
         } catch {
             print("Error: \(error)")
-        }
-        await MainActor.run {
-            PlaygroundPage.current.finishExecution()
         }
     }
 }
