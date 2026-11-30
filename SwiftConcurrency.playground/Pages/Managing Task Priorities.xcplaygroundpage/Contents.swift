@@ -21,16 +21,6 @@
  * `.background`: Non-urgent background work like database maintenance or syncs.
  */
 
-// Explicitly creating an unstructured task with high priority
-let highPriorityTask = Task(priority: .userInitiated) {
-    print("High priority task running")
-}
-
-// Low-priority task for background syncs
-let backgroundTask = Task(priority: .background) {
-    print("Background sync task running")
-}
-
 /*:
  ## 2. Priority Inheritance in Child Tasks
  
@@ -43,21 +33,20 @@ func processUserDashboard() async {
     
     // Child task inherits parent priority (.userInitiated)
     async let image = downloadAvatar()
+    print("Downloaded avatar: \(await image)")
     
     // Explicitly overriding priority for a low-urgency detached task
-    Task.detached(priority: .background) {
+    let telemetryTask = Task.detached(priority: .background) {
         // Runs at .background priority, ignoring parent context
         print("Logging telemetry at background priority: \(Task.currentPriority)")
     }
+    await telemetryTask.value
 }
 
 func downloadAvatar() async -> String {
     return "Avatar Data"
 }
 
-Task {
-    await processUserDashboard()
-}
 /*:
  ## 3. Priority Escalation
  
@@ -72,14 +61,36 @@ func executeEscalationExample() async {
     }
     
     // Create a high-priority task that awaits the low-priority task
-    Task(priority: .userInitiated) {
+    let highPriorityTask = Task(priority: .userInitiated) {
         // System automatically escalates lowPriorityTask to prevent starvation
         let result = await lowPriorityTask.value
         print("High priority task received result: \(result)")
     }
+    await highPriorityTask.value
 }
 
-Task {
+runAsync {
+    // Example 1
+    print("--- Example 1: Creating Tasks with Explicit Priorities ---")
+    let highPriorityTask = Task(priority: .userInitiated) {
+        print("High priority task running")
+    }
+
+    let backgroundTask = Task(priority: .background) {
+        print("Background sync task running")
+    }
+    await highPriorityTask.value
+    await backgroundTask.value
+
+    // Example 2
+    print("\n--- Example 2: Priority Inheritance in Child Tasks ---")
+    let dashboardTask = Task(priority: .userInitiated) {
+        await processUserDashboard()
+    }
+    await dashboardTask.value
+
+    // Example 3
+    print("\n--- Example 3: Priority Escalation ---")
     await executeEscalationExample()
 }
 /*:

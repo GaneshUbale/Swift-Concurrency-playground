@@ -78,7 +78,7 @@ func executeThrottledDownloads() async {
     print("All downloads completed. Total fetched: \(results.count)")
 }
 
-Task {
+runAsync {
     await executeThrottledDownloads()
 }
 /*:

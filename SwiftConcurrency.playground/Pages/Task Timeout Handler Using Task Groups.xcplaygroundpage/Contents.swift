@@ -83,7 +83,7 @@ func executeWithTimeoutExample() async {
     }
 }
 
-Task {
+runAsync {
     await executeWithTimeoutExample()
 }
 /*:

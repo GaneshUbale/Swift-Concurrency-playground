@@ -96,7 +96,7 @@ func executeBatchJob() async {
     print("Batch Complete! Successful: \(successes.count), Failed: \(failures.count)")
 }
 
-Task {
+runAsync {
     await executeBatchJob()
 }
 /*:

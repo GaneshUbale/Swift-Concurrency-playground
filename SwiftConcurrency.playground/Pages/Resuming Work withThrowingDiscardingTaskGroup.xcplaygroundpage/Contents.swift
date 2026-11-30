@@ -81,7 +81,7 @@ func processAllWithRetry(itemIDs: [Int]) async {
     }
 }
 
-Task {
+runAsync {
     await processAllWithRetry(itemIDs: [1, 2, 3, 4])
 }
 

@@ -1,4 +1,6 @@
 //: [Previous](@previous)
+import Foundation
+
 /*:
  # Lesson: Discarding Task Groups
  
@@ -30,10 +32,6 @@ func processContinuousStream(events: [String]) async {
     }
 }
 
-Task {
-    await processContinuousStream(events: ["event-1", "event-2", "event-3"])
-}
-
 /*:
  ## 2. Handling Errors with `withThrowingDiscardingTaskGroup`
  
@@ -43,7 +41,6 @@ Task {
 enum ProcessingError: Error {
     case invalidData
 }
-import Foundation
 
 func logBatchData(items: [Data]) async throws {
     try await withThrowingDiscardingTaskGroup { group in
@@ -58,7 +55,13 @@ func logBatchData(items: [Data]) async throws {
     }
 }
 
-Task {
+runAsync {
+    // Example 1
+    print("--- Example 1: Using withDiscardingTaskGroup ---")
+    await processContinuousStream(events: ["event-1", "event-2", "event-3"])
+
+    // Example 2
+    print("\n--- Example 2: Handling Errors with withThrowingDiscardingTaskGroup ---")
     do {
         try await logBatchData(items: [Data("alpha".utf8), Data("beta".utf8)])
     } catch {
