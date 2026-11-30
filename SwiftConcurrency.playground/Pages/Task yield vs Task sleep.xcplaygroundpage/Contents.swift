@@ -16,7 +16,6 @@
  
  Use `Task.yield()` inside tight, CPU-intensive loops to prevent thread starvation and give equal- or higher-priority tasks a turn on the execution pool.
  */
-
 func processHeavyImageBatch(images: [String]) async {
     for (index, image) in images.enumerated() {
         // Perform CPU-bound processing
@@ -51,8 +50,10 @@ func pollServerStatus() async throws {
 }
 
 runAsync {
+    print("--- Example 1: Yielding During Image Processing ---")
     await processHeavyImageBatch(images: images)
 
+    print("\n--- Example 2: Delaying a Server Status Check ---")
     do {
         try await pollServerStatus()
     } catch {

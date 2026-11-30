@@ -35,11 +35,6 @@ func fetchUsernames(ids: [Int]) async -> [String] {
     }
 }
 
-Task {
-    let usernames = await fetchUsernames(ids: [1, 2, 3])
-    print("Fetched usernames: \(usernames)")
-}
-
 /*:
  ## 2. Handling Errors with `withThrowingTaskGroup`
  
@@ -67,7 +62,14 @@ func fetchImageData(urls: [String]) async throws -> [Data] {
     }
 }
 
-Task {
+runAsync {
+    // Example 1
+    print("--- Example 1: Creating a Non-Throwing Task Group ---")
+    let usernames = await fetchUsernames(ids: [1, 2, 3])
+    print("Fetched usernames: \(usernames)")
+
+    // Example 2
+    print("\n--- Example 2: Handling Errors with a Throwing Task Group ---")
     do {
         let imageData = try await fetchImageData(urls: ["image-1", "image-2"])
         print("Fetched image data: \(imageData.count) item(s)")
