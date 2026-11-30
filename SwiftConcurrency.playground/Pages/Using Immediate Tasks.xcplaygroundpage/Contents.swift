@@ -17,22 +17,23 @@
  Standard `Task` schedules work asynchronously, whereas `Task.immediate` executes its initial lines before continuing past the task block.
  */
 
-func compareTaskExecution() {
+func compareTaskExecution() -> (Task<Void, Never>, Task<Void, Never>) {
     print("1. Start")
     
     // Standard Task: Enqueued to run later on the executor
-    Task {
+    let standardTask = Task {
         print("Standard Task (runs asynchronously later)")
     }
     
     // Immediate Task: Executes right away on the caller thread
-    Task.immediate {
+    let immediateTask = Task.immediate {
         print("2. Immediate Task (starts synchronously NOW)")
     }
     
     print("3. End")
+    return (standardTask, immediateTask)
 }
-compareTaskExecution()
+
 // Output order:
 // 1. Start
 // 2. Immediate Task (starts synchronously NOW)
@@ -50,10 +51,10 @@ func performFetch() async -> String {
     return "Fetched Data"
 }
 
-func loadContent() {
+func loadContent() -> Task<Void, Never> {
     print("A. Call start")
     
-    Task.immediate {
+    let task = Task.immediate {
         print("B. Inside immediate task BEFORE await")
         
         // Task suspends here! Control immediately yields back to loadContent()
@@ -63,9 +64,9 @@ func loadContent() {
     }
     
     print("C. Call finished")
+    return task
 }
 
-loadContent()
 // Output order:
 // A. Call start
 // B. Inside immediate task BEFORE await
@@ -80,12 +81,27 @@ loadContent()
  * **`group.addImmediateTask`**: Spawns an immediate child task inside a `TaskGroup`.
  */
 
-func processDetachedJob() {
+func processDetachedJob() -> Task<Void, Never> {
     Task.immediateDetached(priority: .background) {
         print("Immediate detached task started synchronously")
     }
 }
 
+runAsync {
+    // Example 1
+    print("--- Example 1: Standard Task vs. Task.immediate ---")
+    let (standardTask, immediateTask) = compareTaskExecution()
+    await standardTask.value
+    await immediateTask.value
+
+    // Example 2
+    print("\n--- Example 2: Suspension Points and Execution Yield ---")
+    await loadContent().value
+
+    // Example 3
+    print("\n--- Example 3: Immediate Detached Task ---")
+    await processDetachedJob().value
+}
 /*:
  ---
  ## 🧠 Mental Model

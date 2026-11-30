@@ -23,10 +23,21 @@ import Foundation
 
 func makeNumberStream() -> AsyncStream<Int> {
     AsyncStream { continuation in
-        for number in 1...5 {
-            continuation.yield(number)
+        let producer = Task {
+            for number in 1...5 {
+                do {
+                    try await Task.sleep(for: .milliseconds(10))
+                } catch {
+                    break
+                }
+                continuation.yield(number)
+            }
+            continuation.finish()
         }
-        continuation.finish()
+
+        continuation.onTermination = { @Sendable _ in
+            producer.cancel()
+        }
     }
 }
 
@@ -77,7 +88,6 @@ runAsync {
     // Example 1
     print("--- Example 1: map Transforms Each Value ---")
     let doubled = makeNumberStream().map { value in
-        try? await Task.sleep(for: .milliseconds(100))
         return value * 2
     }
 
@@ -98,7 +108,6 @@ runAsync {
     // Example 3
     print("\n--- Example 3: reduce Combines the Whole Sequence ---")
     let total = await makeNumberStream().reduce(0) { @Sendable partialResult, value in
-        try? await Task.sleep(for: .milliseconds(50))
         return partialResult + value
     }
 
@@ -108,7 +117,6 @@ runAsync {
     print("\n--- Example 4: Composing Async Sequence Operators ---")
     let summary = makeNumberStream()
         .map { value in
-            try? await Task.sleep(for: .milliseconds(60))
             return value * 10
         }
         .filter { value in

@@ -21,8 +21,6 @@
  */
 
 import Foundation
-import PlaygroundSupport
-PlaygroundPage.current.needsIndefiniteExecution = true
 
 func fetchStatus(completion: @escaping @Sendable (String) -> Void) {
     DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
@@ -40,12 +38,6 @@ func fetchStatusAsync() async -> String {
             continuation.resume(returning: status)
         }
     }
-}
-
-Task {
-    print("Started:")
-    let status = await fetchStatusAsync()
-    print("Status: \(status)")
 }
 
 /*:
@@ -78,15 +70,6 @@ func fetchProfileAsync() async throws -> Profile {
                 continuation.resume(throwing: error)
             }
         }
-    }
-}
-
-Task {
-    do {
-        let profile = try await fetchProfileAsync()
-        print("Profile: \(profile.name)")
-    } catch {
-        print("Could not fetch profile: \(error)")
     }
 }
 
@@ -163,15 +146,6 @@ final class LookupAdapter: LegacyLookupDelegate {
     }
 }
 
-Task { @MainActor in
-    do {
-        let value = try await LookupAdapter().lookup()
-        print(value)
-    } catch {
-        print("Lookup failed: \(error)")
-    }
-}
-
 /*:
  The adapter keeps the continuation until the delegate reports success or failure. Production bridges should also define what happens if the operation is cancelled, times out, or can produce multiple delegate events; each waiting continuation still needs exactly one resume.
 
@@ -184,32 +158,59 @@ extension Notification.Name {
     static let lessonDidFinish = Notification.Name("lessonDidFinish")
 }
 
-func waitForLessonNotification() async throws -> Notification {
+func waitForLessonNotification() async throws {
     for await notification in NotificationCenter.default.notifications(named: .lessonDidFinish) {
-        return notification
+        print("Received notification: \(notification.name)")
+        return
     }
 
     throw CancellationError()
-}
-
-Task {
-    do {
-        let notification = try await waitForLessonNotification()
-        print("Received notification: \(notification.name)")
-    } catch {
-        print("Notification wait ended: \(error)")
-    }
 }
 
 // A legacy notification sender posts the event after the async wait has started:
 func postLessonFinishedNotification() {
     NotificationCenter.default.post(name: .lessonDidFinish, object: nil)
 }
-Task {
-    try! await Task.sleep(for: .seconds(2))
-    postLessonFinishedNotification()
-    
-    PlaygroundPage.current.needsIndefiniteExecution = false
+
+runAsync {
+    // Example 1
+    print("--- Example 1: Wrapping a Callback API ---")
+    print("Started:")
+    let status = await fetchStatusAsync()
+    print("Status: \(status)")
+
+    // Example 2
+    print("\n--- Example 2: Wrapping a Failing Callback ---")
+    do {
+        let profile = try await fetchProfileAsync()
+        print("Profile: \(profile.name)")
+    } catch {
+        print("Could not fetch profile: \(error)")
+    }
+
+    // Example 3
+    print("\n--- Example 3: Adapting a Legacy Delegate ---")
+    let lookupTask = Task { @MainActor in
+        try await LookupAdapter().lookup()
+    }
+    do {
+        let value = try await lookupTask.value
+        print(value)
+    } catch {
+        print("Lookup failed: \(error)")
+    }
+
+    // Example 4
+    print("\n--- Example 4: Awaiting a Notification ---")
+    DispatchQueue.main.asyncAfter(deadline: .now() + 2) {
+        postLessonFinishedNotification()
+    }
+
+    do {
+        try await waitForLessonNotification()
+    } catch {
+        print("Notification wait ended: \(error)")
+    }
 }
  
 /*:
