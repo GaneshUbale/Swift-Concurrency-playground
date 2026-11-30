@@ -34,14 +34,6 @@ enum RequestState: Sendable {
 let profile = UserProfile(id: 42, displayName: "Taylor")
 let state = RequestState.completed(byteCount: 1_024)
 
-let summaryTask = Task.detached {
-    "\(profile.displayName) has a \(state)"
-}
-
-Task {
-    print(await summaryTask.value)
-}
-
 /*:
  `Task.detached` does not inherit the caller's actor context. Its closure is `@Sendable`, so values it captures must be safe to use concurrently.
 
@@ -63,13 +55,6 @@ final class DisplayPreferences: Sendable {
 }
 
 let preferences = DisplayPreferences(colorScheme: "dark", textScale: 1.0)
-let preferenceTask = Task.detached {
-    "Using \(preferences.colorScheme) mode at \(preferences.textScale)x scale"
-}
-
-Task {
-    print(await preferenceTask.value)
-}
 
 /*:
  A mutable class is not safe to share just because it is passed through a constant reference. Its state could be accessed and changed concurrently.
@@ -108,7 +93,23 @@ actor MessageStore {
 
 let messageStore = MessageStore()
 
-Task {
+runAsync {
+    // Example 1
+    print("--- Example 1: Sendable Value Types ---")
+    let summaryTask = Task.detached {
+        "\(profile.displayName) has a \(state)"
+    }
+    print(await summaryTask.value)
+
+    // Example 2
+    print("\n--- Example 2: Sendable Reference Types ---")
+    let preferenceTask = Task.detached {
+        "Using \(preferences.colorScheme) mode at \(preferences.textScale)x scale"
+    }
+    print(await preferenceTask.value)
+
+    // Example 3
+    print("\n--- Example 3: Actors Protect Shared Mutable State ---")
     await messageStore.append("Hello from a task")
     print("Stored messages: \(await messageStore.messageCount())")
 }

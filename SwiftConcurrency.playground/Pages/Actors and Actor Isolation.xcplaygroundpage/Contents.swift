@@ -66,12 +66,6 @@ actor BankAccount {
 
 let account = BankAccount(accountID: "checking", startingBalance: 100)
 
-Task {
-    await account.deposit(50)
-    let balance = await account.currentBalance()
-    print("Balance after deposit: \(balance)")
-}
-
 /*:
  `await` is the boundary that moves execution into the actor. The actor serializes access to `balance`, so code outside the actor never reads or mutates it directly.
 
@@ -81,24 +75,6 @@ Task {
 
  Even when multiple tasks call into the same actor at once, each call is processed in order and the state remains consistent.
  */
-
-Task {
-    await withTaskGroup(of: Int.self) { group in
-        for amount in 1...10 {
-            group.addTask {
-                await account.deposit(amount)
-                return await account.currentBalance()
-            }
-        }
-
-        var latestBalance = await account.currentBalance()
-        for await balance in group {
-            latestBalance = balance
-        }
-
-        print("Final balance after concurrent deposits: \(latestBalance)")
-    }
-}
 
 /*:
  The actor is the single owner of the state. Tasks may compete to send requests, but the actor decides when each message is handled, eliminating data races.
@@ -139,15 +115,44 @@ actor MessageLogger {
 }
 
 let logger = MessageLogger()
+runAsync {
+    // Example 1
+    print("--- Example 1: Actor-Isolated State ---")
+    await account.deposit(50)
+    let balance = await account.currentBalance()
+    print("Balance after deposit: \(balance)")
 
-Task {
-    await logger.add("first")
-    print("Messages logged: \(await logger.count())")
-}
+    // Example 2
+    print("\n--- Example 2: Concurrent Calls Stay Safe ---")
+    await withTaskGroup(of: Int.self) { group in
+        for amount in 1...10 {
+            group.addTask {
+                await account.deposit(amount)
+                return await account.currentBalance()
+            }
+        }
 
-Task {
-    await logger.add("second")
-    print("Messages logged after second: \(await logger.count())")
+        var latestBalance = await account.currentBalance()
+        for await balance in group {
+            latestBalance = balance
+        }
+
+        print("Final balance after concurrent deposits: \(latestBalance)")
+    }
+
+    // Example 3
+    print("\n--- Example 3: Actor Reentrancy ---")
+    let firstLogTask = Task {
+        await logger.add("first")
+        print("Messages logged: \(await logger.count())")
+    }
+
+    let secondLogTask = Task {
+        await logger.add("second")
+        print("Messages logged after second: \(await logger.count())")
+    }
+    await firstLogTask.value
+    await secondLogTask.value
 }
 
 /*:
@@ -164,8 +169,9 @@ Task {
 
  ---
 
- ## 5. Mental model
+ ## 🧠 Mental Model
 
  Think of an actor as a private room with a built-in gatekeeper. Outside code can ask for work, but it cannot walk in and mutate the room directly. The actor itself decides when to process each request, which keeps the data safe and the behavior predictable.
  */
+
 //: [Next](@next)

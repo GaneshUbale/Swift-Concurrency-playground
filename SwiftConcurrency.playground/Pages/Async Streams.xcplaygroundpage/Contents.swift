@@ -27,13 +27,6 @@ func makeTemperatureStream() -> AsyncStream<Double> {
     }
 }
 
-Task {
-    for await temperature in makeTemperatureStream() {
-        print("Temperature: \(temperature)°C")
-    }
-    print("Temperature stream finished")
-}
-
 /*:
  ## 2. Producing Values Asynchronously
 
@@ -57,13 +50,6 @@ func makeCountdownStream() -> AsyncStream<Int> {
     }
 }
 
-Task {
-    for await count in makeCountdownStream() {
-        print("Countdown: \(count)")
-    }
-    print("Countdown complete")
-}
-
 /*:
  ## 3. Handling Errors with `AsyncThrowingStream`
 
@@ -82,18 +68,6 @@ func makeSensorStream() -> AsyncThrowingStream<Int, Error> {
     }
 }
 
-Task {
-    do {
-        for try await reading in makeSensorStream() {
-            print("Sensor reading: \(reading)")
-        }
-    } catch SensorError.disconnected {
-        print("Sensor disconnected")
-    } catch {
-        print("Sensor stream failed: \(error)")
-    }
-}
-
 /*:
  ## 4. Choosing a Buffering Policy
 
@@ -107,23 +81,51 @@ Task {
  This example queues three values before the consumer starts. With a capacity of one, the stream retains only the newest value:
  */
 
-let latestValueStream = AsyncStream<Int>(bufferingPolicy: .bufferingNewest(1)) { continuation in
-    for value in [10, 20, 30] {
-        switch continuation.yield(value) {
-        case .enqueued(let remaining):
-            print("Enqueued \(value); buffer capacity remaining: \(remaining)")
-        case .dropped(let droppedValue):
-            print("Dropped \(droppedValue)")
-        case .terminated:
-            print("Stream already terminated")
-        @unknown default:
-            print("Unexpected yield result")
-        }
+runAsync {
+    // Example 1
+    print("--- Example 1: Creating and Consuming an AsyncStream ---")
+    for await temperature in makeTemperatureStream() {
+        print("Temperature: \(temperature)°C")
     }
-    continuation.finish()
-}
+    print("Temperature stream finished")
 
-Task {
+    // Example 2
+    print("\n--- Example 2: Producing Values Asynchronously ---")
+    for await count in makeCountdownStream() {
+        print("Countdown: \(count)")
+    }
+    print("Countdown complete")
+
+    // Example 3
+    print("\n--- Example 3: Handling Errors with AsyncThrowingStream ---")
+    do {
+        for try await reading in makeSensorStream() {
+            print("Sensor reading: \(reading)")
+        }
+    } catch SensorError.disconnected {
+        print("Sensor disconnected")
+    } catch {
+        print("Sensor stream failed: \(error)")
+    }
+
+    // Example 4
+    print("\n--- Example 4: Choosing a Buffering Policy ---")
+    let latestValueStream = AsyncStream<Int>(bufferingPolicy: .bufferingNewest(1)) { continuation in
+        for value in [10, 20, 30] {
+            switch continuation.yield(value) {
+            case .enqueued(let remaining):
+                print("Enqueued \(value); buffer capacity remaining: \(remaining)")
+            case .dropped(let droppedValue):
+                print("Dropped \(droppedValue)")
+            case .terminated:
+                print("Stream already terminated")
+            @unknown default:
+                print("Unexpected yield result")
+            }
+        }
+        continuation.finish()
+    }
+
     for await value in latestValueStream {
         print("Consumed latest value: \(value)")
     }

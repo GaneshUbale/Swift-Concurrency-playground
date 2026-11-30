@@ -68,7 +68,7 @@ func computeHash(for data: String) async -> Int {
     return await hashTask.value
 }
 
-Task {
+runAsync {
     let value = await computeHash(for: "Ganesh")
     print("HashValue:\(value)")
 }

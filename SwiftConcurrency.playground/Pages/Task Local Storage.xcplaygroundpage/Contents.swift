@@ -50,11 +50,6 @@ func performSubtask() async {
     logMessage("Inside subtask execution") // Outputs: [REQ-12345] Inside subtask execution
 }
 
-// Run the task-local request example
-Task {
-    await processRequest()
-}
-
 /*:
  ## 3. Inheritance Across Child Tasks
  
@@ -70,14 +65,20 @@ func handleConcurrentSubrequests() async {
         _ = await (first, second)
         
         // Unstructured tasks inherit context as well
-        Task {
+        let unstructuredTask = Task {
             logMessage("Unstructured task execution") // Outputs: [TRACE-888] Unstructured task execution
         }
+        await unstructuredTask.value
     }
 }
 
-// Run the structured child-task example
-Task {
+runAsync {
+    // Example 1
+    print("--- Example 1: Binding Task Local Values ---")
+    await processRequest()
+
+    // Example 2
+    print("\n--- Example 2: Inheritance Across Child Tasks ---")
     await handleConcurrentSubrequests()
 }
 

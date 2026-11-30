@@ -30,17 +30,6 @@ func makeNumberStream() -> AsyncStream<Int> {
     }
 }
 
-Task {
-    let doubled = makeNumberStream().map { value in
-        try? await Task.sleep(for: .milliseconds(100))
-        return value * 2
-    }
-
-    for await value in doubled {
-        print("Doubled: \(value)")
-    }
-}
-
 /*:
  ---
 
@@ -49,16 +38,6 @@ Task {
  `filter` lets you ignore elements that do not meet a condition. The final stream contains only the values that pass.
  */
 
-Task {
-    let evens = makeNumberStream().filter { value in
-        value % 2 == 0
-    }
-
-    for await value in evens {
-        print("Even: \(value)")
-    }
-}
-
 /*:
  ---
 
@@ -66,15 +45,6 @@ Task {
 
  `reduce` is useful when you want a single result after processing all values. It is especially helpful for totals, counts, summaries, and aggregates.
  */
-
-Task {
-    let total = await makeNumberStream().reduce(0) { @Sendable partialResult, value in
-        try? await Task.sleep(for: .milliseconds(50))
-        return partialResult + value
-    }
-
-    print("Total: \(total)")
-}
 
 /*:
  `reduce` is a strong fit for async work that needs to accumulate results while preserving the sequence’s natural order.
@@ -85,21 +55,6 @@ Task {
 
  You can combine transformations in one pipeline. This keeps complex async processing declarative and readable.
  */
-
-Task {
-    let summary = makeNumberStream()
-        .map { value in
-            try? await Task.sleep(for: .milliseconds(60))
-            return value * 10
-        }
-        .filter { value in
-            value >= 30
-        }
-
-    for await value in summary {
-        print("Summary value: \(value)")
-    }
-}
 
 /*:
  ---
@@ -116,7 +71,56 @@ Task {
  These operators align with the same mental model as synchronous sequences, but they work naturally with asynchronous data sources.
 
  ---
+ */
 
+runAsync {
+    // Example 1
+    print("--- Example 1: map Transforms Each Value ---")
+    let doubled = makeNumberStream().map { value in
+        try? await Task.sleep(for: .milliseconds(100))
+        return value * 2
+    }
+
+    for await value in doubled {
+        print("Doubled: \(value)")
+    }
+
+    // Example 2
+    print("\n--- Example 2: filter Keeps Only Selected Values ---")
+    let evens = makeNumberStream().filter { value in
+        value % 2 == 0
+    }
+
+    for await value in evens {
+        print("Even: \(value)")
+    }
+
+    // Example 3
+    print("\n--- Example 3: reduce Combines the Whole Sequence ---")
+    let total = await makeNumberStream().reduce(0) { @Sendable partialResult, value in
+        try? await Task.sleep(for: .milliseconds(50))
+        return partialResult + value
+    }
+
+    print("Total: \(total)")
+
+    // Example 4
+    print("\n--- Example 4: Composing Async Sequence Operators ---")
+    let summary = makeNumberStream()
+        .map { value in
+            try? await Task.sleep(for: .milliseconds(60))
+            return value * 10
+        }
+        .filter { value in
+            value >= 30
+        }
+
+    for await value in summary {
+        print("Summary value: \(value)")
+    }
+}
+
+/*:
  ## 🧠 Mental Model
 
  Think of an async sequence as a stream of work arriving over time. Operators like `map`, `filter`, and `reduce` are plain declarative steps that build a pipeline around that stream:
