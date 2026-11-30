@@ -106,7 +106,7 @@ runAsync {
     try await Task.sleep(nanoseconds: 400_000_000)
     searchController?.userTyped(query: "swift concurrency3")
     searchController = nil
-    try await Task.sleep(for: .seconds(6))
+    try await Task.sleep(for: .seconds(3))
 }
 
 // It will print as below
@@ -120,92 +120,92 @@ runAsync {
  In SwiftUI, a view often creates a `Task` in response to user input. If the user navigates away, the task continues unless you cancel it manually in `onDisappear` or use the `task(id:)` modifier, which automatically cancels and restarts when the view or identifier changes.
  */
 
-import SwiftUI
-import PlaygroundSupport
-
-@MainActor
-final class SearchViewModel: ObservableObject {
-    @Published var query = ""
-    private var searchTask: Task<Void, Never>?
-    
-    func searchChanged(to text: String) {
-        searchTask?.cancel()
-        searchTask = Task {
-            try? await Task.sleep(nanoseconds: 300_000_000)
-            if !Task.isCancelled {
-                print("SwiftUI search: \(text)")
-            }else {
-                print("canceled: \(text)")
-            }
-        }
-    }
-    
-    func searchChanged1(to text: String) async {
-            try? await Task.sleep(nanoseconds: 300_000_000)
-            if !Task.isCancelled {
-                print("SwiftUI search: \(text)")
-            }else {
-                print("canceled: \(text)")
-            }
-    }
-    
-    func onDisappear() {
-        searchTask?.cancel()
-        print("SwiftUI screen disappeared: task cancelled")
-    }
-}
-
-struct SearchView: View {
-    @StateObject private var viewModel = SearchViewModel()
-    
-    var body: some View {
-        VStack {
-            Text("Search")
-                .font(.headline)
-            TextField("Search", text: $viewModel.query)
-                .textFieldStyle(.roundedBorder)
-                .padding()
-//                .onChange(of: viewModel.query) { newValue in
-//                    viewModel.searchChanged(to: newValue)
+//import SwiftUI
+//import PlaygroundSupport
+//
+//@MainActor
+//final class SearchViewModel: ObservableObject {
+//    @Published var query = ""
+//    private var searchTask: Task<Void, Never>?
+//    
+//    func searchChanged(to text: String) {
+//        searchTask?.cancel()
+//        searchTask = Task {
+//            try? await Task.sleep(nanoseconds: 300_000_000)
+//            if !Task.isCancelled {
+//                print("SwiftUI search: \(text)")
+//            }else {
+//                print("canceled: \(text)")
+//            }
+//        }
+//    }
+//    
+//    func searchChanged1(to text: String) async {
+//            try? await Task.sleep(nanoseconds: 300_000_000)
+//            if !Task.isCancelled {
+//                print("SwiftUI search: \(text)")
+//            }else {
+//                print("canceled: \(text)")
+//            }
+//    }
+//    
+//    func onDisappear() {
+//        searchTask?.cancel()
+//        print("SwiftUI screen disappeared: task cancelled")
+//    }
+//}
+//
+//struct SearchView: View {
+//    @StateObject private var viewModel = SearchViewModel()
+//    
+//    var body: some View {
+//        VStack {
+//            Text("Search")
+//                .font(.headline)
+//            TextField("Search", text: $viewModel.query)
+//                .textFieldStyle(.roundedBorder)
+//                .padding()
+////                .onChange(of: viewModel.query) { newValue in
+////                    viewModel.searchChanged(to: newValue)
+////                }
+//                .task(id: viewModel.query, {
+//                    await viewModel.searchChanged1(to: viewModel.query)
+//                })
+//                .onDisappear {
+//                    viewModel.onDisappear()
 //                }
-                .task(id: viewModel.query, {
-                    await viewModel.searchChanged1(to: viewModel.query)
-                })
-                .onDisappear {
-                    viewModel.onDisappear()
-                }
-        }
-        .padding()
-    }
-}
-
-struct SearchDemoView: View {
-    @State private var showSearch = true
-    
-    var body: some View {
-        VStack(spacing: 20) {
-            if showSearch {
-                SearchView()
-            } else {
-                VStack {
-                    Text("Search screen removed")
-                        .font(.title2)
-                    Text("onDisappear should have fired")
-                        .foregroundStyle(.secondary)
-                }
-            }
-            
-            Button(showSearch ? "Hide Search Screen" : "Show Search Screen") {
-                showSearch.toggle()
-                print("Demo: button tapped, showSearch = \(showSearch)")
-            }
-            .buttonStyle(.borderedProminent)
-        }
-        .padding()
-    }
-}
-
-PlaygroundPage.current.setLiveView(SearchDemoView())
+//        }
+//        .padding()
+//    }
+//}
+//
+//struct SearchDemoView: View {
+//    @State private var showSearch = true
+//    
+//    var body: some View {
+//        VStack(spacing: 20) {
+//            if showSearch {
+//                SearchView()
+//            } else {
+//                VStack {
+//                    Text("Search screen removed")
+//                        .font(.title2)
+//                    Text("onDisappear should have fired")
+//                        .foregroundStyle(.secondary)
+//                }
+//            }
+//            
+//            Button(showSearch ? "Hide Search Screen" : "Show Search Screen") {
+//                showSearch.toggle()
+//                print("Demo: button tapped, showSearch = \(showSearch)")
+//            }
+//            .buttonStyle(.borderedProminent)
+//        }
+//        .padding()
+//    }
+//}
+//
+//PlaygroundPage.current.setLiveView(SearchDemoView())
 
 /*:
  ---

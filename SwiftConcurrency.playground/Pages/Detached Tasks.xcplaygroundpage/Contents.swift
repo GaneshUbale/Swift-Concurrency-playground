@@ -17,20 +17,21 @@
  Use `Task.detached` instead of `Task { }`.
  */
 
-func logAnalyticsEvent(_ event: String) {
+func logAnalyticsEvent(_ event: String) async {
     // Unstructured Task: Inherits caller's context (e.g., MainActor if called from UI)
-    Task {
+    let standardTask = Task {
         print("Standard task logging: \(event)")
     }
     
     // Detached Task: Completely unattached from caller's context
-    Task.detached(priority: .background) {
+    let detachedTask = Task.detached(priority: .background) {
         // Runs on a background thread regardless of where logAnalyticsEvent was called
         print("Detached task logging: \(event)")
     }
-}
 
-logAnalyticsEvent("Xyz Event")
+    await standardTask.value
+    await detachedTask.value
+}
 /*:
  ## 2. Detached Tasks and `@MainActor`
  
@@ -39,21 +40,23 @@ logAnalyticsEvent("Xyz Event")
 
 @MainActor
 class ProfileViewModel {
-    func updateProfile() {
+    func updateProfile() async {
         // Standard Task inherits @MainActor -> Runs on Main Thread
-        Task {
+        let uiUpdateTask = Task {
             print("UI Update on Main Thread")
         }
         
         // Detached Task ignores @MainActor -> Runs off Main Thread
-        Task.detached(priority: .background) {
+        let backgroundTask = Task.detached(priority: .background) {
             // Expensive computation or file compression
             print("Heavy lifting off the Main Thread")
         }
+
+        await uiUpdateTask.value
+        await backgroundTask.value
     }
 }
 
-ProfileViewModel().updateProfile()
 /*:
  ## 3. Returning Values from Detached Tasks
  
@@ -69,6 +72,16 @@ func computeHash(for data: String) async -> Int {
 }
 
 runAsync {
+    // Example 1
+    print("--- Example 1: Logging with Standard and Detached Tasks ---")
+    await logAnalyticsEvent("Xyz Event")
+
+    // Example 2
+    print("\n--- Example 2: Detached Tasks and @MainActor ---")
+    await ProfileViewModel().updateProfile()
+
+    // Example 3
+    print("\n--- Example 3: Returning Values from Detached Tasks ---")
     let value = await computeHash(for: "Ganesh")
     print("HashValue:\(value)")
 }

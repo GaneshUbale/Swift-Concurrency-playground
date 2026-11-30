@@ -150,67 +150,67 @@ print(greeting())
  A ViewModel can start asynchronous work from a synchronous UI action with `Task { }`. It depends on a `Sendable` service protocol rather than a concrete implementation, making the service easy to replace in tests or with another implementation. This stateless service is a `final` class: it has no mutable state that needs actor isolation. The `UserProfile` is `Sendable`, so it can safely be returned to the main actor, where the ViewModel publishes it. `Task { }` inherits the ViewModel's `@MainActor` context; it is unstructured, but is not detached.
  */
 
-protocol ProfileServicing: Sendable {
-    func fetchProfile() async throws -> UserProfile
-}
-
-final class ProfileService: ProfileServicing {
-    func fetchProfile() async throws -> UserProfile {
-        try await Task.sleep(nanoseconds: 500_000_000)
-        return UserProfile(id: 7, displayName: "Jordan")
-    }
-}
-
-@MainActor
-final class ProfileViewModel: ObservableObject {
-    @Published private(set) var profile: UserProfile?
-    private var loadTask: Task<Void, Never>?
-    private let service: any ProfileServicing
-
-    init(service: any ProfileServicing = ProfileService()) {
-        self.service = service
-    }
-
-    func loadProfile() {
-        loadTask?.cancel()
-        loadTask = Task {
-            do {
-                let loadedProfile = try await service.fetchProfile()
-                guard !Task.isCancelled else { return }
-
-                profile = loadedProfile
-            } catch is CancellationError {
-                print("Profile load cancelled")
-            } catch {
-                print("Profile load failed: \(error)")
-            }
-        }
-    }
-
-    func cancelLoading() {
-        loadTask?.cancel()
-        loadTask = nil
-    }
-}
-
-struct ProfileView: View {
-    @StateObject private var viewModel = ProfileViewModel()
-
-    var body: some View {
-        VStack(spacing: 12) {
-            Button("Load profile") {
-                viewModel.loadProfile()
-            }
-
-            if let profile = viewModel.profile {
-                Text(profile.displayName)
-            }
-        }
-        .onDisappear {
-            viewModel.cancelLoading()
-        }
-    }
-}
+//protocol ProfileServicing: Sendable {
+//    func fetchProfile() async throws -> UserProfile
+//}
+//
+//final class ProfileService: ProfileServicing {
+//    func fetchProfile() async throws -> UserProfile {
+//        try await Task.sleep(nanoseconds: 500_000_000)
+//        return UserProfile(id: 7, displayName: "Jordan")
+//    }
+//}
+//
+//@MainActor
+//final class ProfileViewModel: ObservableObject {
+//    @Published private(set) var profile: UserProfile?
+//    private var loadTask: Task<Void, Never>?
+//    private let service: any ProfileServicing
+//
+//    init(service: any ProfileServicing = ProfileService()) {
+//        self.service = service
+//    }
+//
+//    func loadProfile() {
+//        loadTask?.cancel()
+//        loadTask = Task {
+//            do {
+//                let loadedProfile = try await service.fetchProfile()
+//                guard !Task.isCancelled else { return }
+//
+//                profile = loadedProfile
+//            } catch is CancellationError {
+//                print("Profile load cancelled")
+//            } catch {
+//                print("Profile load failed: \(error)")
+//            }
+//        }
+//    }
+//
+//    func cancelLoading() {
+//        loadTask?.cancel()
+//        loadTask = nil
+//    }
+//}
+//
+//struct ProfileView: View {
+//    @StateObject private var viewModel = ProfileViewModel()
+//
+//    var body: some View {
+//        VStack(spacing: 12) {
+//            Button("Load profile") {
+//                viewModel.loadProfile()
+//            }
+//
+//            if let profile = viewModel.profile {
+//                Text(profile.displayName)
+//            }
+//        }
+//        .onDisappear {
+//            viewModel.cancelLoading()
+//        }
+//    }
+//}
 
 /*:
  `UserProfile: Sendable` is the value transferred across the actor boundary. The `@MainActor` ViewModel is also safe to pass between concurrency domains because global-actor-isolated types are implicitly `Sendable`. The task handle lets the ViewModel cancel its unstructured task; it does not make that task a child or automatically tie its lifetime to a view.

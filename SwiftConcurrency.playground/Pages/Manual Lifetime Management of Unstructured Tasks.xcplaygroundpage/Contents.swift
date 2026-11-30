@@ -49,25 +49,27 @@ class DataFetcher {
     
     // ✅ Main-actor isolated, and weakly captures self so the task does not extend its lifetime
     @MainActor
-    func fetchSafeMainActor() {
+    func fetchSafeMainActor() -> Task<Void, Never> {
         Task { [weak self] in
+            print("[DataFetcher] Fetch task started.")
             do {
                 try await Task.sleep(nanoseconds: 5_000_000_000)
             } catch {
+                print("[DataFetcher] Fetch task cancelled.")
                 return
             }
-            guard let self else { return }
+            guard let self else {
+                print("[DataFetcher] Instance was released before the fetch completed.")
+                return
+            }
             self.data = "Downloaded Content"
+            print("[DataFetcher] Fetch completed and data was updated.")
         }
     }
-}
 
-// Example caller
-Task { @MainActor in
-    let fetcher = DataFetcher()
-    fetcher.fetchSafeMainActor()
-    try? await Task.sleep(nanoseconds: 500_000_000)
-    print(fetcher.data)
+    deinit {
+        print("[DataFetcher] Instance deinitialized.")
+    }
 }
 
 /*:
@@ -82,39 +84,45 @@ class HeavyProcessingEngine  {
     
     func startBackgroundWork(dataBuffer: [Data]) {
         // Cancel existing task before starting a new one
+        if processingTask != nil {
+            print("[HeavyProcessingEngine] Cancelling the previous processing task.")
+        }
         processingTask?.cancel()
         
+        print("[HeavyProcessingEngine] Starting work for \(dataBuffer.count) item(s).")
         // Detached task doesn't inherit main actor context, but still captures self
         processingTask = Task.detached(priority: .utility) { [weak self] in
+            print("[HeavyProcessingEngine] Detached task started.")
             for data in dataBuffer {
                 // Exit early if the task was cancelled via deinit or user action
-                if Task.isCancelled { return }
+                if Task.isCancelled {
+                    print("[HeavyProcessingEngine] Processing task observed cancellation.")
+                    return
+                }
                 
                 // Heavy computation off the main thread
                 let processed = data.count * 42
+                print("[HeavyProcessingEngine] Processed an item: \(processed).")
                 
-                guard let self = self else { return }
+                guard let self = self else {
+                    print("[HeavyProcessingEngine] Engine was released; stopping work.")
+                    return
+                }
                 await self.saveResult(processed)
             }
+            print("[HeavyProcessingEngine] Detached task finished.")
         }
     }
     
     private func saveResult(_ count: Int) async {
-        print("Saved result: \(count)")
+        print("[HeavyProcessingEngine] Saved result: \(count).")
     }
     
     deinit {
         // Ensure background processing halts immediately when this instance deallocates
+        print("[HeavyProcessingEngine] Deinitialized; cancelling processing task.")
         processingTask?.cancel()
     }
-}
-
-// Example caller
-Task { @MainActor in
-    let engine = HeavyProcessingEngine()
-    engine.startBackgroundWork(dataBuffer: [Data("alpha".utf8), Data("beta".utf8)])
-    try? await Task.sleep(nanoseconds: 250_000_000)
-    engine.startBackgroundWork(dataBuffer: [])
 }
 
 /*:
@@ -127,76 +135,48 @@ class BatchDownloadManager {
     private var activeTasks: [String: Task<Void, Never>] = [:]
     
     func downloadFile(id: String, url: String) {
+        print("[BatchDownloadManager] Scheduling download \(id) from \(url).")
         // Store task handle by ID
         activeTasks[id] = Task { [weak self] in
+            print("[BatchDownloadManager] Download task \(id) started.")
             // Perform async work
             do {
                 try await Task.sleep(nanoseconds: 2_000_000_000)
             } catch is CancellationError {
-                print("Download cancelled \(id)")
+                print("[BatchDownloadManager] Download cancelled: \(id).")
                 return
             } catch {
-                print("Failed to download file \(id): \(error)")
+                print("[BatchDownloadManager] Failed to download file \(id): \(error).")
                 return
             }
             
-            print("Downloaded file \(id)")
+            print("[BatchDownloadManager] Download completed: \(id).")
             
             // Cleanup from active tasks dictionary after completion
-            self?.activeTasks.removeValue(forKey: id)
+            if let self {
+                self.activeTasks.removeValue(forKey: id)
+                print("[BatchDownloadManager] Removed \(id) from active tasks.")
+            } else {
+                print("[BatchDownloadManager] Manager was released before download cleanup.")
+            }
         }
     }
     
     func cancelAll() {
+        print("[BatchDownloadManager] Cancelling \(activeTasks.count) active download(s).")
         activeTasks.values.forEach { $0.cancel() }
         activeTasks.removeAll()
+        print("[BatchDownloadManager] Cleared active download handles.")
     }
     
     deinit {
+        print("[BatchDownloadManager] Deinitialized; cancelling remaining downloads.")
         activeTasks.values.forEach { $0.cancel() }
     }
 }
 
-// Example caller
-Task { @MainActor in
-    let manager = BatchDownloadManager()
-    manager.downloadFile(id: "report.pdf", url: "https://example.com/report.pdf")
-    try? await Task.sleep(nanoseconds: 250_000_000)
-    manager.cancelAll()
-}
-    
 /*:
- 
- ## 4. Automated Lifecycle via SwiftUI `.task`
- 
- In SwiftUI, you rarely need manual task storage. The `.task` modifier creates an unstructured task tied to the View's lifetime and automatically cancels it when the View disappears from screen.
- */
-
-import SwiftUI
-import PlaygroundSupport
-struct ProfileView: View {
-    @State private var username = "Loading..."
-    
-    var body: some View {
-        Text(username)
-            .task {
-                // Automatically starts when view appears
-                // Automatically cancels when view disappears!
-                if let name = try? await fetchName() {
-                    username = name
-                }
-            }
-    }
-    
-    func fetchName() async throws -> String {
-        try await Task.sleep(nanoseconds: 5_000_000_000)
-        return "Jane Doe"
-    }
-}
-
-PlaygroundPage.current.setLiveView(ProfileView())
-/*:
- ## 5. Task Collection Manager (AnyCancellable Equivalent)
+ ## 4. Task Collection Manager (AnyCancellable Equivalent)
  
  You can create a helper class that acts like Combine's `Set<AnyCancellable>` to automatically cancel all registered tasks when an object deinitializes.
  */
@@ -206,9 +186,11 @@ final class TaskBag {
     
     func add(_ task: Task<Void, Never>) {
         tasks.append(task)
+        print("[TaskBag] Registered a task; total tasks: \(tasks.count).")
     }
     
     deinit {
+        print("[TaskBag] Deinitialized; cancelling \(tasks.count) task(s).")
         tasks.forEach { $0.cancel() }
     }
 }
@@ -217,28 +199,100 @@ class DashboardViewModel {
     private let taskBag = TaskBag()
     
     func loadDashboard() {
+        print("[DashboardViewModel] Scheduling dashboard refresh.")
         // Task handle is added to bag; auto-cancelled when ViewModel deallocates
         let task = Task {
+            print("[DashboardViewModel] Refresh task started.")
             do {
                 try await Task.sleep(nanoseconds: 2_000_000_000)
             } catch {
-                print("Task Cancelled")
+                print("[DashboardViewModel] Refresh task cancelled.")
                 return
             }
-            print("Dashboard refreshed")
+            print("[DashboardViewModel] Dashboard refreshed.")
         }
         
         taskBag.add(task)
     }
+
+    deinit {
+        print("[DashboardViewModel] Deinitialized.")
+    }
 }
 
-Task { @MainActor in
-    var viewModel: DashboardViewModel? = DashboardViewModel()
-    viewModel?.loadDashboard()
-    try? await Task.sleep(nanoseconds: 250_000_000)
-    viewModel = nil
-}
+runAsync {
+    // Example 1
+    print("--- Example 1: Weakly Capturing the Data Fetcher ---")
+    let fetcherTask = Task { @MainActor in
+        let fetcher = DataFetcher()
+        let task = fetcher.fetchSafeMainActor()
+        print("[Example 1] Fetch scheduled; current data: \(fetcher.data).")
+        await task.value
+        print("[Example 1] Final data: \(fetcher.data).")
+    } 
+    await fetcherTask.value
 
+    // Example 2
+    print("\n--- Example 2: Cancelling Detached Work ---")
+    let engineTask = Task { @MainActor in
+        let engine = HeavyProcessingEngine()
+        engine.startBackgroundWork(dataBuffer: [Data("alpha".utf8), Data("beta".utf8)])
+        try? await Task.sleep(nanoseconds: 250_000_000)
+        engine.startBackgroundWork(dataBuffer: [])
+        print("[Example 2] Replaced the original work with an empty batch.")
+    }
+    await engineTask.value
+
+    // Example 3
+    print("\n--- Example 3: Cancelling a Batch of Tasks ---")
+    let managerTask = Task { @MainActor in
+        let manager = BatchDownloadManager()
+        manager.downloadFile(id: "report.pdf", url: "https://example.com/report.pdf")
+        try? await Task.sleep(nanoseconds: 250_000_000)
+        manager.cancelAll()
+    }
+    await managerTask.value
+
+    // Example 4
+    print("\n--- Example 4: Cancelling Tasks When the View Model Is Released ---")
+    let viewModelTask = Task { @MainActor in
+        var viewModel: DashboardViewModel? = DashboardViewModel()
+        viewModel?.loadDashboard()
+        print("[Example 4] Releasing the view model.")
+        viewModel = nil
+    }
+    await viewModelTask.value
+}
+/*:
+ 
+ ## 5. Automated Lifecycle via SwiftUI `.task`
+ 
+ In SwiftUI, you rarely need manual task storage. The `.task` modifier creates an unstructured task tied to the View's lifetime and automatically cancels it when the View disappears from screen.
+ */
+
+//import SwiftUI
+//import PlaygroundSupport
+//struct ProfileView: View {
+//    @State private var username = "Loading..."
+//    
+//    var body: some View {
+//        Text(username)
+//            .task {
+//                // Automatically starts when view appears
+//                // Automatically cancels when view disappears!
+//                if let name = try? await fetchName() {
+//                    username = name
+//                }
+//            }
+//    }
+//    
+//    func fetchName() async throws -> String {
+//        try await Task.sleep(nanoseconds: 5_000_000_000)
+//        return "Jane Doe"
+//    }
+//}
+//
+//PlaygroundPage.current.setLiveView(ProfileView())
 /*:
  ---
  ## 🧠 Mental Model

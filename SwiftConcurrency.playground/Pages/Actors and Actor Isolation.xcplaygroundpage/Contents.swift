@@ -115,6 +115,7 @@ actor MessageLogger {
 }
 
 let logger = MessageLogger()
+
 runAsync {
     // Example 1
     print("--- Example 1: Actor-Isolated State ---")
