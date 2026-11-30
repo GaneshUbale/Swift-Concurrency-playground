@@ -26,15 +26,6 @@ func fetchProfileData() async throws -> (String, Int) {
     return await (username, followerCount)
 }
 
-Task {
-    do {
-        let profile = try await fetchProfileData()
-        print("Structured fetch result: \(profile)")
-    } catch {
-        print("Structured fetch failed: \(error)")
-    }
-}
-
 /*:
  ## 2. Unstructured Tasks (`Task { }`)
  
@@ -42,19 +33,20 @@ Task {
  */
 
 class ViewManager {
-    func buttonTapped() {
+    func buttonTapped() -> Task<Void, Never> {
         // Calling async code from a synchronous function
-        Task {
+        return Task {
             // Inherits current actor context, but outlives buttonTapped()
-            let data = try? await fetchProfileData()
-            print("Fetched profile: \(String(describing: data))")
+            do {
+                let data = try await fetchProfileData()
+                print("Fetched profile: \(data)")
+            } catch {
+                print("Fetch failed: \(error)")
+            }
         }
         // buttonTapped() finishes immediately without waiting for the task above
     }
 }
-
-let viewManager = ViewManager()
-viewManager.buttonTapped()
 
 /*:
  ## 3. Manual Lifetime Management
@@ -91,18 +83,30 @@ class SearchViewController {
     }
 }
 
-var searchController:SearchViewController? = SearchViewController()
-Task {
-    searchController?.userTyped(query: "swift concurrency") //---
-    try? await Task.sleep(nanoseconds: 400_000_000)         //----
-    searchController?.userTyped(query: "swift concurrency1")      //---
-    try? await Task.sleep(nanoseconds: 200_000_000)               //--
-    searchController?.userTyped(query: "swift concurrency2")          //---
-    try? await Task.sleep(nanoseconds: 400_000_000)                   //----
-    searchController?.userTyped(query: "swift concurrency3")                //---
-    searchController = nil                                                  //
-//    searchController?.screenDisappeared()
+runAsync {
+    // Example 1
+    print("--- Example 1: Structured Concurrency Hierarchy ---")
+    let profile = try await fetchProfileData()
+    print("Structured fetch result: \(profile)")
 
+    // Example 2
+    print("\n--- Example 2: Unstructured Tasks ---")
+    let viewManager = ViewManager()
+    let fetchTask = viewManager.buttonTapped()
+    await fetchTask.value
+
+    // Example 3
+    print("\n--- Example 3: Manual Lifetime Management ---")
+    var searchController: SearchViewController? = SearchViewController()
+    searchController?.userTyped(query: "swift concurrency")
+    try await Task.sleep(nanoseconds: 400_000_000)
+    searchController?.userTyped(query: "swift concurrency1")
+    try await Task.sleep(nanoseconds: 200_000_000)
+    searchController?.userTyped(query: "swift concurrency2")
+    try await Task.sleep(nanoseconds: 400_000_000)
+    searchController?.userTyped(query: "swift concurrency3")
+    searchController = nil
+    try await Task.sleep(for: .seconds(6))
 }
 
 // It will print as below
